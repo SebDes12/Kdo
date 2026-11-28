@@ -22,8 +22,12 @@ export default async function ResetPage({ params }: PageProps<"/reinitialiser/[t
   );
   if (!reset?.valid) {
     return (
-      <AuthCard title="Lien expiré">
-        <Notice tone="info">Ce lien a déjà servi ou a expiré. Demande-en un nouveau à ta famille.</Notice>
+      <AuthCard title={reset ? "Ce lien n'est plus valable" : "Lien incomplet"}>
+        <Notice tone="info">
+          {reset
+            ? "Ce lien ne sert qu'une fois et il a déjà été utilisé, ou il date de plus de 7 jours. Si tu as déjà choisi ton mot de passe, connecte-toi. Sinon, demande un nouveau lien à ta famille."
+            : "Vérifie que le lien est copié en entier, ou demande-en un nouveau à ta famille."}
+        </Notice>
         {reset?.identifiant && (
           <p className="mb-4 text-center text-sm">
             Ton identifiant : <strong className="break-all text-base">{reset.identifiant}</strong>

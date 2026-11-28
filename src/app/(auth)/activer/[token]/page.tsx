@@ -62,11 +62,11 @@ export default async function ActivatePage({ params }: PageProps<"/activer/[toke
       );
     }
     return (
-      <AuthCard title={old ? "Lien expiré" : "Lien introuvable"}>
+      <AuthCard title={old ? "Ce lien n'est plus valable" : "Lien incomplet"}>
         <Notice tone="info">
           {old
-            ? "Ce lien a expiré. Demande-en un nouveau à ton parent."
-            : "Ce lien n'est pas valide : vérifie qu'il est copié en entier, ou demande-en un nouveau à ton parent."}
+            ? "Ce lien n'est plus valable (il date de plus de 30 jours). Demande-en un nouveau à ton parent."
+            : "Vérifie que le lien est copié en entier, ou demande-en un nouveau à ton parent."}
         </Notice>
         <Link href="/connexion" className="btn-secondary w-full">J&apos;ai déjà un compte</Link>
       </AuthCard>
