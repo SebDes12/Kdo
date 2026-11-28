@@ -129,7 +129,6 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           .sort((a, b) => a.display_name.localeCompare(b.display_name));
         const mine = myCounts.get(e.id) ?? 0;
         const myListHref = `/idees/nouvelle?pour=${me.id}&evenement=${e.id}&back=${encodeURIComponent("/")}`;
-        const taken = sortForGiver(eventIdeas.filter(isTaken), contributions, me.id);
         const back = (pid: string) => `/#e${e.id.slice(0, 8)}-${pid.slice(0, 8)}`;
 
         return (
@@ -167,12 +166,26 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
             )}
 
             {people.map((p) => {
-              const list = sortForGiver(
-                eventIdeas.filter((i) => i.beneficiary_id === p.id && !isTaken(i)),
+              const theirs = sortForGiver(
+                eventIdeas.filter((i) => i.beneficiary_id === p.id),
                 contributions,
                 me.id,
               );
-              const hasList = eventIdeas.some((i) => i.beneficiary_id === p.id);
+              const list = theirs.filter((i) => !isTaken(i));
+              const taken = theirs.filter(isTaken);
+              const card = (idea: Idea) => (
+                <IdeaCard
+                  key={idea.id}
+                  idea={idea}
+                  mode="giver"
+                  status={status(idea)}
+                  open
+                  canEdit={idea.is_secret && idea.created_by === me.id && !isParentOf(p.id)}
+                  back={back(p.id)}
+                  member={member}
+                  variant="row"
+                />
+              );
               const suggestHref = `/idees/nouvelle?pour=${p.id}&evenement=${e.id}&back=${encodeURIComponent(back(p.id))}`;
               return (
                 <div
@@ -193,48 +206,24 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
                     </Link>
                   </div>
                   {list.length > 0 ? (
-                    <div className="divide-y-2 divide-line">
-                      {list.map((idea) => (
-                        <IdeaCard
-                          key={idea.id}
-                          idea={idea}
-                          mode="giver"
-                          status={status(idea)}
-                          open
-                          canEdit={idea.is_secret && idea.created_by === me.id && !isParentOf(p.id)}
-                          back={back(p.id)}
-                          member={member}
-                          variant="row"
-                        />
-                      ))}
-                    </div>
+                    <div className="divide-y-2 divide-line">{list.map(card)}</div>
                   ) : (
                     <p className="px-4 py-4 text-sm text-muted">
-                      {hasList ? "🎉 Tout est déjà choisi." : "Pas encore d'idée."}
+                      {taken.length > 0 ? "🎉 Tout est déjà choisi." : "Pas encore d'idée."}
                     </p>
+                  )}
+                  {taken.length > 0 && (
+                    <details className="border-t-2 border-line">
+                      <summary className="cursor-pointer px-4 py-2.5 text-sm font-bold text-muted hover:text-ink">
+                        Déjà choisies pour {p.display_name} ({taken.length}) ▾
+                      </summary>
+                      <div className="divide-y-2 divide-line border-t-2 border-line opacity-75">{taken.map(card)}</div>
+                    </details>
                   )}
                 </div>
               );
             })}
 
-            {taken.length > 0 && (
-              <details className="px-2 pb-1">
-                <summary className="cursor-pointer text-sm font-bold text-muted hover:text-ink">
-                  Déjà choisies par d&apos;autres ({taken.length}) ▾
-                </summary>
-                <ul className="mt-2 space-y-1 text-sm text-muted">
-                  {taken.map((i) => (
-                    <li key={i.id} className="flex items-center gap-2">
-                      <Avatar member={member(i.beneficiary_id)} size="sm" />
-                      <span className="line-through">{i.title}</span>
-                      <span className="text-xs">
-                        ({status(i).others.map((c) => member(c.member_id)?.display_name ?? "quelqu'un").join(", ")})
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            )}
             </div>
           </section>
         );

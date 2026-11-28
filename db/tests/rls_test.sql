@@ -588,5 +588,58 @@ select tests.login(:MAMIE);
 select tests.ok(tests.affected(format('delete from public.event_groups where event_id = %L and group_id <> %L', :E_COMMUNE, :G_PAPA)) = 0,
   'un admin d''un seul groupe ne détache pas les groupes qu''il ne voit pas');
 
+-- ---------------------------------------------------------------------
+-- Déplacer une idée choisie vers un événement d'un autre groupe
+-- ---------------------------------------------------------------------
+select tests.login(:PAPA);
+insert into public.events (name, event_date, created_by) values ('Noël côté papa', current_date + 20, :M_PAPA) returning id as noel_papa \gset
+\set E_NOEL_PAPA '''':noel_papa''''
+insert into public.events (name, event_date, created_by) values ('Noël voisins', current_date + 25, :M_PAPA) returning id as noel_voisins \gset
+\set E_NOEL_VOISINS '''':noel_voisins''''
+insert into public.event_groups (event_id, group_id) values (:E_NOEL_PAPA, :G_PAPA), (:E_NOEL_VOISINS, :G_VOISINS);
+insert into public.ideas (beneficiary_id, event_id, title, created_by)
+  values (:M_PAPA, :E_NOEL_PAPA, 'Livre de papa', :M_PAPA) returning id as i_livre \gset
+insert into public.ideas (beneficiary_id, event_id, title, created_by)
+  values (:M_PAPA, :E_COMMUNE, 'Montre de papa', :M_PAPA) returning id as i_montre \gset
+
+-- Le cousin prend le livre ; la montre est partagée entre le cousin et le voisin
+select tests.login(:COUSIN_U);
+insert into public.contributions (idea_id, event_id, member_id, percent) values (:'i_livre', :E_NOEL_PAPA, :M_COUSIN, 100);
+insert into public.contributions (idea_id, event_id, member_id, percent) values (:'i_montre', :E_COMMUNE, :M_COUSIN, 50);
+select tests.login(:VOISIN_U);
+insert into public.contributions (idea_id, event_id, member_id, percent) values (:'i_montre', :E_COMMUNE, :M_VOISIN, 50);
+
+-- Papa déplace les deux idées vers le Noël des voisins (groupe dont le cousin ne fait pas partie)
+select tests.login(:PAPA);
+select tests.ok(tests.affected(format('update public.ideas set event_id = %L where id in (%L, %L)', :E_NOEL_VOISINS, :'i_livre', :'i_montre')) = 2,
+  'papa déplace deux idées choisies vers le Noël des voisins');
+
+reset role;
+select tests.ok((select event_id from public.contributions where idea_id = :'i_livre' and member_id = :M_COUSIN) = :E_NOEL_PAPA,
+  'la réservation du cousin reste sur un événement qu''il voit');
+select tests.ok((select event_id from public.contributions where idea_id = :'i_montre' and member_id = :M_COUSIN) = :E_COMMUNE,
+  'la part du cousin ne part pas vers un événement qu''il ne voit pas');
+select tests.ok((select event_id from public.contributions where idea_id = :'i_montre' and member_id = :M_VOISIN) = :E_NOEL_VOISINS,
+  'la part du voisin suit l''idée (il voit le nouvel événement)');
+set role kdo_user;
+
+-- Le cousin garde son choix, voit encore l'événement d'origine, et l'idée y apparaît comme retirée
+select tests.login(:COUSIN_U);
+select tests.ok((select count(*) from public.contributions c join public.events e on e.id = c.event_id
+                 join public.ideas i on i.id = c.idea_id
+                 where c.member_id = :M_COUSIN and i.event_id is distinct from c.event_id) = 2,
+  'le cousin voit ses deux choix, signalés comme retirés de leur événement');
+
+-- Pour le voisin, le livre est de nouveau libre dans le Noël des voisins
+select tests.login(:VOISIN_U);
+select tests.ok((select count(*) from public.ideas where id = :'i_livre' and event_id = :E_NOEL_VOISINS) = 1, 'le voisin voit le livre déplacé');
+select tests.ok((select coalesce(sum(percent), 0) from public.contributions where idea_id = :'i_livre' and event_id = :E_NOEL_VOISINS) = 0,
+  'le livre est libre dans le Noël des voisins');
+update public.contributions set percent = 100 where idea_id = :'i_montre' and member_id = :M_VOISIN;
+select tests.ok((select percent from public.contributions where idea_id = :'i_montre' and member_id = :M_VOISIN) = 100,
+  'le voisin peut reprendre toute la montre');
+select tests.refused('select public.members_share_event_group(gen_random_uuid(), gen_random_uuid(), gen_random_uuid())',
+  'sonder les groupes des autres');
+
 reset role;
 select 'OK : toutes les règles sont respectées' as resultat;
