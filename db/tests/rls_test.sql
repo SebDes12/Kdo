@@ -70,15 +70,21 @@ select tests.ok((select count(*) from public.members) = 0, 'session expirée : a
 select tests.refused('select * from public.accounts', 'lire les mots de passe');
 select tests.refused('select * from public.sessions', 'lire les sessions');
 
--- Papa crée Léo, ajoute maman comme co-parent, crée le groupe « Famille proche »
+-- Papa crée Léo et le groupe « Famille proche »
 select tests.login(:PAPA);
 select public.create_child('Léo') as leo \gset
 \set M_LEO '''':leo''''
-select public.add_coparent(:M_LEO, :M_MAMAN);
 select public.create_group('Famille proche') as famille \gset
 \set G_FAM '''':famille''''
--- Papa (membre du groupe) y ajoute maman, mamie et son fils Léo ; l'oncle n'en fait pas partie
-insert into public.group_members (group_id, member_id) values (:G_FAM, :M_MAMAN), (:G_FAM, :M_MAMIE), (:G_FAM, :M_LEO);
+-- Papa ne connaît encore personne d'autre : il ne peut ni l'ajouter au groupe ni en faire un co-parent
+select tests.refused(format('select public.add_coparent(%L, %L)', :M_LEO, :M_MAMAN), 'co-parent que l''on ne connaît pas encore');
+-- Maman et mamie rejoignent le groupe par invitation (côté serveur) ; l'oncle n'en fait pas partie
+reset role;
+insert into public.group_members (group_id, member_id) values (:G_FAM, :M_MAMAN), (:G_FAM, :M_MAMIE);
+set role kdo_user;
+-- Papa y ajoute son fils Léo, puis fait de maman une co-parente
+insert into public.group_members (group_id, member_id) values (:G_FAM, :M_LEO);
+select public.add_coparent(:M_LEO, :M_MAMAN);
 
 -- Léo obtient un identifiant (fait côté serveur, hors kdo_user)
 reset role;
@@ -495,6 +501,92 @@ select tests.refused(format('insert into public.invitation_groups (token, group_
   'modifier l''invitation de quelqu''un d''autre');
 select tests.login(:MAMAN);
 select tests.ok((select count(*) from public.invitation_groups) = 0, 'maman ne voit pas les invitations de papa');
+
+-- ---------------------------------------------------------------------
+-- Cloisonnement : on ne voit ni les autres groupes ni leurs membres
+-- ---------------------------------------------------------------------
+-- Papa crée « Côté papa » (avec le cousin) et « Voisins » (avec le voisin) ;
+-- les invités rejoignent leur groupe par invitation (côté serveur).
+reset role;
+insert into public.members (id, display_name) values
+  ('10000000-0000-0000-0000-000000000005', 'Cousin'),
+  ('10000000-0000-0000-0000-000000000006', 'Voisin');
+insert into public.sessions (token_hash, member_id, expires_at) values
+  ('session-10000000-0000-0000-0000-000000000005', '10000000-0000-0000-0000-000000000005', now() + interval '1 day'),
+  ('session-10000000-0000-0000-0000-000000000006', '10000000-0000-0000-0000-000000000006', now() + interval '1 day');
+insert into public.accounts (member_id, email, password_hash) values
+  ('10000000-0000-0000-0000-000000000005', 'cousin@test.fr', 'x'),
+  ('10000000-0000-0000-0000-000000000006', 'voisin@test.fr', 'x');
+set role kdo_user;
+\set M_COUSIN '''10000000-0000-0000-0000-000000000005'''
+\set M_VOISIN '''10000000-0000-0000-0000-000000000006'''
+\set COUSIN_U :M_COUSIN
+\set VOISIN_U :M_VOISIN
+
+select tests.login(:PAPA);
+select public.create_group('Côté papa') as cote_papa \gset
+\set G_PAPA '''':cote_papa''''
+select public.create_group('Voisins') as voisins \gset
+\set G_VOISINS '''':voisins''''
+select tests.refused(format('insert into public.group_members (group_id, member_id) values (%L, %L)', :G_PAPA, :M_COUSIN),
+  'ajouter à un groupe quelqu''un que l''on ne connaît pas');
+reset role;
+insert into public.group_members (group_id, member_id) values (:G_PAPA, :M_COUSIN), (:G_VOISINS, :M_VOISIN);
+set role kdo_user;
+
+-- Un événement commun aux deux groupes, avec une liste de chacun
+select tests.login(:PAPA);
+insert into public.events (name, event_date, created_by) values ('Fête commune', current_date + 15, :M_PAPA) returning id as commune \gset
+\set E_COMMUNE '''':commune''''
+insert into public.event_groups (event_id, group_id) values (:E_COMMUNE, :G_PAPA), (:E_COMMUNE, :G_VOISINS);
+insert into public.ideas (beneficiary_id, event_id, title, created_by) values (:M_PAPA, :E_COMMUNE, 'Idée de papa', :M_PAPA);
+select tests.login(:COUSIN_U);
+insert into public.ideas (beneficiary_id, event_id, title, created_by)
+  values (:M_COUSIN, :E_COMMUNE, 'Idée du cousin', :M_COUSIN) returning id as i_cousin \gset
+select tests.login(:VOISIN_U);
+insert into public.ideas (beneficiary_id, event_id, title, created_by)
+  values (:M_VOISIN, :E_COMMUNE, 'Idée du voisin', :M_VOISIN) returning id as i_voisin \gset
+
+-- Le cousin ne voit que son groupe, ses membres et leurs listes
+select tests.login(:COUSIN_U);
+select tests.ok((select count(*) from public.members) = 2, 'le cousin ne voit que papa et lui-même');
+select tests.ok((select count(*) from public.members where id = :M_VOISIN) = 0, 'le cousin ne voit pas le voisin');
+select tests.ok((select count(*) from public.groups) = 1, 'le cousin ne voit que son groupe');
+select tests.ok((select count(*) from public.groups where id in (:G_VOISINS, :G_FAM, :G_AMIS)) = 0, 'le cousin ne voit pas les autres groupes');
+select tests.ok((select count(*) from public.group_members where group_id <> :G_PAPA) = 0, 'le cousin ne voit pas les membres des autres groupes');
+select tests.ok((select count(*) from public.parent_links) = 0, 'le cousin ne voit pas les liens parent-enfant des autres');
+select tests.ok((select count(*) from public.events where id = :E_COMMUNE) = 1, 'le cousin voit l''événement commun');
+select tests.ok((select array_agg(group_id) from public.event_groups where event_id = :E_COMMUNE) = array[:G_PAPA]::uuid[],
+  'le cousin ne voit que son groupe parmi ceux de l''événement');
+select tests.ok((select count(*) from public.ideas where event_id = :E_COMMUNE) = 2, 'le cousin voit sa liste et celle de papa');
+select tests.ok((select count(*) from public.ideas where id = :'i_voisin') = 0, 'le cousin ne voit pas la liste du voisin');
+select tests.refused(format('insert into public.contributions (idea_id, event_id, member_id, percent) values (%L, %L, %L, 10)', :'i_voisin', :E_COMMUNE, :M_COUSIN),
+  'choisir un cadeau du voisin');
+select tests.refused(format('insert into public.ideas (beneficiary_id, event_id, title, is_secret, created_by) values (%L, %L, ''x'', true, %L)', :M_VOISIN, :E_COMMUNE, :M_COUSIN),
+  'suggérer une idée au voisin');
+select tests.refused(format('insert into public.group_members (group_id, member_id) values (%L, %L)', :G_PAPA, :M_VOISIN),
+  'faire entrer le voisin dans son groupe');
+select tests.refused(format('select public.create_password_reset(%L)', :M_VOISIN), 'réinitialiser le mot de passe du voisin');
+select tests.refused(format('select public.create_password_reset(%L)', :M_MAMAN), 'réinitialiser le mot de passe de maman (autre groupe)');
+select tests.ok(length(public.create_password_reset(:M_PAPA)) = 64, 'le cousin peut aider papa (même groupe)');
+select tests.refused(format('select public.add_coparent(%L, %L)', :M_LEO, :M_VOISIN), 'ajouter un co-parent inconnu');
+
+-- Le voisin ne voit pas le cousin ; papa (dans les deux groupes) voit tout
+select tests.login(:VOISIN_U);
+select tests.ok((select count(*) from public.members where id = :M_COUSIN) = 0, 'le voisin ne voit pas le cousin');
+select tests.ok((select count(*) from public.ideas where id = :'i_cousin') = 0, 'le voisin ne voit pas la liste du cousin');
+select tests.ok((select count(*) from public.ideas where event_id = :E_COMMUNE and beneficiary_id = :M_PAPA) = 1, 'le voisin voit la liste de papa');
+select tests.login(:PAPA);
+select tests.ok((select count(*) from public.ideas where id in (:'i_cousin', :'i_voisin')) = 2, 'papa voit les listes du cousin et du voisin');
+select tests.ok((select count(*) from public.event_groups where event_id = :E_COMMUNE) = 2, 'papa voit les deux groupes de l''événement');
+
+-- Modifier les groupes de l'événement ne touche pas ceux que l'on ne voit pas
+reset role;
+insert into public.group_members (group_id, member_id, is_admin) values (:G_PAPA, :M_MAMIE, true);
+set role kdo_user;
+select tests.login(:MAMIE);
+select tests.ok(tests.affected(format('delete from public.event_groups where event_id = %L and group_id <> %L', :E_COMMUNE, :G_PAPA)) = 0,
+  'un admin d''un seul groupe ne détache pas les groupes qu''il ne voit pas');
 
 reset role;
 select 'OK : toutes les règles sont respectées' as resultat;

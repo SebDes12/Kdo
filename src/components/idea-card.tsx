@@ -71,7 +71,7 @@ export function IdeaCard({ idea, mode, status, open, canEdit, back, member, foot
               ))}
               {mode !== "owner" && idea.is_secret && (
                 <span className="text-xs text-violet-700" title="Invisible pour la personne qui reçoit">
-                  🤫 suggérée par {member(idea.created_by)?.display_name ?? "?"}
+                  🤫 suggérée par {member(idea.created_by)?.display_name ?? "quelqu'un"}
                 </span>
               )}
             </div>
@@ -117,7 +117,7 @@ function StatusLine({ status, member }: { status: IdeaStatus; member: Props["mem
   if (status.total === 0) return <p className="mt-2 text-xs font-semibold text-muted">Pas encore choisi</p>;
   const names = [
     ...(status.mine ? [`toi (${status.mine} %)`] : []),
-    ...status.others.map((c) => `${member(c.member_id)?.display_name ?? "?"} (${c.percent} %)`),
+    ...status.others.map((c) => `${member(c.member_id)?.display_name ?? "quelqu'un"} (${c.percent} %)`),
   ];
   return (
     <p className={`mt-2 text-xs font-semibold ${status.total >= 100 ? "text-emerald-700" : "text-amber-700"}`}>
@@ -181,7 +181,7 @@ function GiverBar({
           </span>
           {status.others.length > 0 && (
             <span className="text-xs text-muted">
-              avec {status.others.map((c) => member(c.member_id)?.display_name).join(", ")}
+              avec {status.others.map((c) => member(c.member_id)?.display_name ?? "quelqu'un").join(", ")}
             </span>
           )}
           <div className="ml-auto flex items-center gap-1">
@@ -213,7 +213,7 @@ function GiverBar({
             </form>
           ) : (
             <span className="text-sm font-bold">
-              {total} % pris par {status.others.map((c) => member(c.member_id)?.display_name).join(", ")}
+              {total} % pris par {status.others.map((c) => member(c.member_id)?.display_name ?? "quelqu'un").join(", ")}
             </span>
           )}
           <PercentForm
