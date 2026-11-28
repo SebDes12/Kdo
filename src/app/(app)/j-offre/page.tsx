@@ -18,6 +18,7 @@ type Row = {
     price_cents: number | null;
     event_id: string | null;
     deleted_at: string | null;
+    deleted_by: string | null;
     idea_links: { url: string; position: number }[];
   } | null;
   event: { id: string; name: string; event_date: string; end_date: string; deleted_at: string | null; deleted_by: string | null } | null;
@@ -28,7 +29,7 @@ export default async function MyGiftsPage() {
   const rows = await q<Row>(
     `select c.percent,
             json_build_object('id', i.id, 'title', i.title, 'beneficiary_id', i.beneficiary_id,
-              'price_cents', i.price_cents, 'event_id', i.event_id, 'deleted_at', i.deleted_at,
+              'price_cents', i.price_cents, 'event_id', i.event_id, 'deleted_at', i.deleted_at, 'deleted_by', i.deleted_by,
               'idea_links', i.idea_links) as idea,
             json_build_object('id', e.id, 'name', e.name, 'event_date', e.event_date, 'end_date', e.end_date,
               'deleted_at', e.deleted_at, 'deleted_by', e.deleted_by) as event
@@ -49,6 +50,14 @@ export default async function MyGiftsPage() {
   const upcoming = groups.filter((g) => isOpen(g.event));
   const past = groups.filter((g) => !isOpen(g.event)).reverse();
 
+  // Qui a supprimé l'idée : la personne elle-même, moi, ou quelqu'un d'autre (souvent un parent)
+  const deletedMessage = (by: string | null, beneficiary: string) => {
+    const name = member(beneficiary)?.display_name ?? "la personne";
+    if (by === beneficiary) return `${name} l'a retirée de sa liste.`;
+    if (by === me.id) return `Tu l'as retirée de la liste de ${name}.`;
+    return `${member(by)?.display_name ?? "Quelqu'un"} l'a retirée de la liste de ${name}.`;
+  };
+
   const renderGroup = (g: (typeof groups)[number]) => {
     const budget = g.rows.reduce((s, r) => s + (r.idea!.price_cents ?? 0) * (r.percent / 100), 0);
     return (
@@ -65,9 +74,9 @@ export default async function MyGiftsPage() {
             const warning = g.event.deleted_at
               ? `${member(g.event.deleted_by)?.display_name ?? "Quelqu'un"} a supprimé l'événement « ${g.event.name} ».`
               : r.idea!.deleted_at
-              ? `${who?.display_name ?? "La personne"} l'a retirée de sa liste.`
+              ? deletedMessage(r.idea!.deleted_by, r.idea!.beneficiary_id)
               : r.idea!.event_id !== g.event.id
-                ? `${who?.display_name ?? "La personne"} l'a retirée de « ${g.event.name} ».`
+                ? `Ce cadeau a été retiré de « ${g.event.name} ».`
                 : null;
             return (
               <li key={r.idea!.id} className={`flex flex-wrap items-center gap-3 p-3 ${warning ? "bg-amber-50" : ""}`}>
