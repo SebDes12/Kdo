@@ -141,7 +141,7 @@ export default async function FamilyPage({ searchParams }: PageProps<"/famille">
             </fieldset>
           )}
           <SubmitButton className="btn-primary w-full sm:w-auto">Créer un lien d&apos;invitation</SubmitButton>
-          <p className="hint">Le lien sert une seule fois et expire après 14 jours.</p>
+          <p className="hint">Le lien sert une seule fois (à créer le compte) et reste valable 14 jours. Ensuite, la personne se reconnecte avec son e-mail et son mot de passe.</p>
         </form>
         </Reveal>
         {pending.length > 0 && (
