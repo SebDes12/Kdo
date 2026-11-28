@@ -228,7 +228,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
                       <Avatar member={member(i.beneficiary_id)} size="sm" />
                       <span className="line-through">{i.title}</span>
                       <span className="text-xs">
-                        ({status(i).others.map((c) => member(c.member_id)?.display_name).join(", ")})
+                        ({status(i).others.map((c) => member(c.member_id)?.display_name ?? "quelqu'un").join(", ")})
                       </span>
                     </li>
                   ))}

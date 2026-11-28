@@ -291,7 +291,7 @@ const ok = (c, m) => { if (!c) throw new Error("ÉCHEC: " + m); console.log("ok 
   await emma.waitForURL(/bienvenue=1/);
   ok(await emma.locator("h1", { hasText: "Emma" }).count() === 1, "Emma est connectée");
   await emma.goto(emmaLink);
-  ok(await emma.locator("text=Lien expiré").count() === 1, "le lien ne sert qu'une fois");
+  ok(await emma.locator("text=Lien déjà utilisé").count() === 1, "le lien ne sert qu'une fois");
   const emma2 = await (await ctx()).newPage();
   await emma2.goto(BASE + "/connexion");
   await emma2.fill("#identifiant", "emma"); await emma2.fill("#password", "licorne1");

@@ -46,7 +46,8 @@ export default async function FamilyPage({ searchParams }: PageProps<"/famille">
         <summary className="cursor-pointer font-bold hover:text-ink">💡 Comment ça marche ?</summary>
         <p className="mt-2">
           Un événement est rattaché à un ou plusieurs groupes. Tous leurs membres le voient et peuvent y ajouter leur liste
-          d&apos;idées, visible par les membres de ces groupes, jamais par la personne qui reçoit.
+          d&apos;idées, visible par ceux qui partagent un de ces groupes avec la personne, jamais par la personne qui
+          reçoit. Chacun ne voit que ses groupes et leurs membres.
         </p>
       </details>
 

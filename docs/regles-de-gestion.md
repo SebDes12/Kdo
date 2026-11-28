@@ -18,7 +18,9 @@
 | Règle | Statut |
 |---|---|
 | Tout adulte peut créer un **groupe** (« Côté papa », « Cousins »…) et y ajouter des membres ; une invitation peut faire rejoindre **plusieurs groupes**. | ✅ |
-| Les idées rattachées à un événement sont visibles par **tous les membres des groupes de l'événement** (sauf la personne qui les reçoit). Il n'y a pas de réglage de visibilité personne par personne. | ✅ |
+| **Cloisonnement** : on ne voit que **ses groupes** (et ceux de ses enfants), et seulement les **personnes de ces groupes** et sa famille proche (ses parents, ses enfants et leurs autres parents). Les autres groupes et leurs membres restent invisibles, y compris dans « Famille ». | ✅ |
+| Les idées rattachées à un événement sont visibles par les membres des groupes de l'événement **qui partagent l'un de ces groupes avec la personne qui les reçoit** (jamais par elle-même). Un événement commun à « Côté papa » et « Voisins » ne montre pas la liste d'un voisin aux membres de « Côté papa » qui ne sont pas voisins. Il n'y a pas de réglage de visibilité personne par personne. | ✅ |
+| On ne peut ajouter à un groupe, nommer co-parent ou aider à réinitialiser le mot de passe que **quelqu'un que l'on voit déjà** ; les autres arrivent par un lien d'invitation. | ✅ |
 | Un **enfant** fait partie des groupes **choisis par son parent** (à sa création, il rejoint les groupes du parent). | ✅ |
 | Un parent voit toujours la liste de son enfant, réservations comprises. | ✅ |
 | Un nouveau membre d'un groupe voit aussitôt les événements de ce groupe ; un membre retiré ne les voit plus. | ✅ |

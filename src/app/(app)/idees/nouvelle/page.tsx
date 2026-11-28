@@ -20,7 +20,7 @@ export default async function NewIdeaPage({ searchParams }: PageProps<"/idees/no
     // Suggestion secrète : seulement sur un événement commun
     const ev = typeof sp.evenement === "string" && isUuid(sp.evenement) ? sp.evenement : null;
     if (!ev) notFound();
-    const [{ ok }] = await q<{ ok: boolean }>("select is_event_member($1) and member_in_event($1, $2) as ok", [
+    const [{ ok }] = await q<{ ok: boolean }>("select shares_event_group($1, $2) as ok", [
       ev,
       beneficiary.id,
     ]);
