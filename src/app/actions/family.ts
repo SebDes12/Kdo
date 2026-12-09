@@ -67,7 +67,11 @@ export async function setChildLogin(childId: string, fd: FormData) {
   const hash = await hashPassword(password);
 
   if (child.login) {
-    await asAdmin((q) => q("update accounts set password_hash = $2 where member_id = $1", [childId, hash]));
+    await asAdmin(async (q) => {
+      await q("update accounts set password_hash = $2 where member_id = $1", [childId, hash]);
+      // L'ancien mot de passe ne doit plus ouvrir de session : on déconnecte ses appareils.
+      await q("delete from sessions where member_id = $1", [childId]);
+    });
     done(back, "Mot de passe modifié");
   }
   const result = await asAdmin(async (q) => {

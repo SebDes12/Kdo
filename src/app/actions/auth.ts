@@ -2,11 +2,17 @@
 
 import { redirect } from "next/navigation";
 import {
+  TOO_MANY_ATTEMPTS,
+  attemptKeys,
+  clearFailures,
   clearSessionCookie,
   hashPassword,
+  isThrottled,
+  recordFailure,
   sessionTokenHash,
   sha256,
   startSession,
+  verifyAgainstNothing,
   verifyPassword,
 } from "@/lib/auth";
 import { asAdmin, type Sql } from "@/lib/db";
@@ -23,7 +29,9 @@ class UserError extends Error {}
 export async function login(fd: FormData) {
   const identifier = str(fd, "identifiant").toLowerCase();
   const password = String(fd.get("password") ?? "");
-  const ok = await asAdmin(async (q) => {
+  const keys = await attemptKeys("login:" + identifier);
+  const result = await asAdmin(async (q) => {
+    if (await isThrottled(q, keys)) return "throttled";
     const [acc] = identifier.includes("@")
       ? await q<{ member_id: string; password_hash: string }>(
           "select member_id, password_hash from accounts where email = $1",
@@ -34,11 +42,17 @@ export async function login(fd: FormData) {
            join members m on m.id = a.member_id where m.login = $1`,
           [identifier],
         );
-    if (!acc || !(await verifyPassword(password, acc.password_hash))) return false;
+    const ok = acc ? await verifyPassword(password, acc.password_hash) : await verifyAgainstNothing(password);
+    if (!acc || !ok) {
+      await recordFailure(q, keys);
+      return "failed";
+    }
+    await clearFailures(q, keys);
     await startSession(q, acc.member_id);
-    return true;
+    return "ok";
   });
-  if (!ok) redirectError("/connexion", "Identifiant ou mot de passe incorrect");
+  if (result === "throttled") redirectError("/connexion", TOO_MANY_ATTEMPTS);
+  if (result === "failed") redirectError("/connexion", "Identifiant ou mot de passe incorrect");
   redirect("/");
 }
 
@@ -184,15 +198,23 @@ export async function updatePassword(fd: FormData) {
   const password = String(fd.get("password") ?? "");
   if (password.length < 8) redirectError(back, "Le nouveau mot de passe doit faire au moins 8 caractères");
   const memberId = await currentMemberId();
-  if (!memberId) redirect("/connexion");
-  await run(back, () =>
-    asAdmin(async (q) => {
-      const [acc] = await q<{ password_hash: string }>("select password_hash from accounts where member_id = $1", [memberId]);
-      if (!acc || !(await verifyPassword(current, acc.password_hash))) {
-        throw new UserError("Mot de passe actuel incorrect");
-      }
-      await q("update accounts set password_hash = $2 where member_id = $1", [memberId, await hashPassword(password)]);
-    }),
-  );
+  const tokenHash = await sessionTokenHash();
+  if (!memberId || !tokenHash) redirect("/connexion");
+  const keys = await attemptKeys("password:" + memberId);
+  const result = await asAdmin(async (q) => {
+    if (await isThrottled(q, keys)) return "throttled";
+    const [acc] = await q<{ password_hash: string }>("select password_hash from accounts where member_id = $1", [memberId]);
+    if (!acc || !(await verifyPassword(current, acc.password_hash))) {
+      await recordFailure(q, keys);
+      return "failed";
+    }
+    await clearFailures(q, keys);
+    await q("update accounts set password_hash = $2 where member_id = $1", [memberId, await hashPassword(password)]);
+    // Les autres appareils connectés sont déconnectés ; celui-ci garde sa session.
+    await q("delete from sessions where member_id = $1 and token_hash <> $2", [memberId, tokenHash]);
+    return "ok";
+  });
+  if (result === "throttled") redirectError(back, TOO_MANY_ATTEMPTS);
+  if (result === "failed") redirectError(back, "Mot de passe actuel incorrect");
   redirectOk(back, "Mot de passe modifié");
 }

@@ -2,19 +2,33 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { errorMessage } from "@/lib/format";
 
+const BASE = "http://kdo.invalid";
+
+/** Chemin interne normalisé, ou null s'il pourrait mener vers un autre site. */
+function internal(s: string): string | null {
+  // « /\site.fr » : les navigateurs lisent « \ » comme « / » ; pas de caractères de contrôle
+  if (!s.startsWith("/") || s.length > 500 || /[\\\x00-\x1f\x7f]/.test(s)) return null;
+  try {
+    const url = new URL(s, BASE);
+    // « /a/../..//site.fr » se normalise en « //site.fr » : refusé
+    if (url.origin !== BASE || url.pathname.startsWith("//")) return null;
+    return url.pathname + url.search + url.hash;
+  } catch {
+    return null;
+  }
+}
+
 /** N'accepte que des chemins internes pour éviter les redirections ouvertes. */
 export function safePath(p: FormDataEntryValue | null | undefined, fallback = "/"): string {
-  const s = typeof p === "string" ? p : "";
-  return s.startsWith("/") && !s.startsWith("//") ? s : fallback;
+  return (typeof p === "string" && internal(p)) || fallback;
 }
 
 function withParam(path: string, key: string, value: string): string {
-  const [base, hash] = path.split("#");
-  const url = new URL(base, "http://x");
+  const url = new URL(internal(path) ?? "/", BASE);
   url.searchParams.delete("erreur");
   url.searchParams.delete("ok");
   url.searchParams.set(key, value);
-  return url.pathname + url.search + (hash ? "#" + hash : "");
+  return url.pathname + url.search + url.hash;
 }
 
 export function redirectError(path: string, message: string): never {

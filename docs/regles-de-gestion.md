@@ -10,6 +10,8 @@
 | Un **parent crée le compte de son enfant**. L'enfant peut avoir un login ou non. | ✅ |
 | Un enfant peut avoir **plusieurs parents gestionnaires** (les deux parents ont les mêmes droits). | ✅ |
 | Mot de passe oublié (adulte) : un **autre adulte de la famille** génère un lien de réinitialisation (valable 2 jours, une seule fois) et le lui envoie. Enfant : son parent change le mot de passe. | ✅ |
+| Après **8 essais de connexion ratés** en 15 minutes sur un même identifiant (ou 30 depuis une même adresse), la connexion est bloquée 15 minutes. | ✅ |
+| Changer son mot de passe **déconnecte ses autres appareils** ; quand un parent change celui de son enfant, l'enfant est déconnecté partout. | ✅ |
 | Un parent peut **émanciper** le compte de l'enfant, qui devient alors adulte : il gère sa visibilité et perd l'accès aux réglages parentaux. | ✅ |
 | Un parent peut ajouter, modifier et supprimer les idées de son enfant. | ✅ |
 

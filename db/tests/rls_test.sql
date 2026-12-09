@@ -69,6 +69,8 @@ select set_config('app.session', 'expiree', false);
 select tests.ok((select count(*) from public.members) = 0, 'session expirée : aucun membre visible');
 select tests.refused('select * from public.accounts', 'lire les mots de passe');
 select tests.refused('select * from public.sessions', 'lire les sessions');
+select tests.refused('select * from public.login_attempts', 'lire les tentatives de connexion');
+select tests.refused('delete from public.login_attempts', 'effacer les tentatives de connexion');
 
 -- Papa crée Léo et le groupe « Famille proche »
 select tests.login(:PAPA);

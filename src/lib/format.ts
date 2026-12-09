@@ -47,14 +47,23 @@ export function hostname(url: string): string {
   }
 }
 
-/** Texte d'erreur lisible à partir d'une erreur Postgres (ou autre). */
+const GENERIC_ERROR = "Une erreur est survenue, réessaie";
+
+/**
+ * Texte d'erreur lisible à partir d'une erreur Postgres (ou autre).
+ * Seuls les messages écrits pour l'utilisateur (RAISE EXCEPTION des règles en base)
+ * sont affichés tels quels ; les erreurs techniques restent dans les journaux.
+ */
 export function errorMessage(e: unknown): string {
-  const m = e instanceof Error ? e.message : typeof e === "string" ? e : "Une erreur est survenue";
-  if (m.includes("row-level security") || m.includes("permission denied")) return "Action non autorisée";
-  if (m.includes("duplicate key")) return "Cet élément existe déjà";
-  if (m.includes("violates check constraint")) return "Valeur invalide";
-  if (m.includes("invalid input syntax")) return "Valeur invalide";
-  return m;
+  const m = e instanceof Error ? e.message : typeof e === "string" ? e : "";
+  const code = typeof e === "object" && e !== null && "code" in e ? String((e as { code: unknown }).code) : "";
+  if (code === "42501" || m.includes("row-level security") || m.includes("permission denied")) return "Action non autorisée";
+  if (code === "23505") return "Cet élément existe déjà";
+  if (code === "23514" && !m.includes("violates check constraint") && m) return m; // règle métier (ex. « Il ne reste que 30 % »)
+  if (code.startsWith("22") || code.startsWith("23")) return "Valeur invalide";
+  if (code === "P0001" && m) return m; // RAISE EXCEPTION 'message pour l'utilisateur'
+  console.error(e);
+  return GENERIC_ERROR;
 }
 
 export function isUuid(s: string): boolean {
