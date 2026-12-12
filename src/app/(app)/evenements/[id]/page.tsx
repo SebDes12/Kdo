@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { restoreEvent } from "@/app/actions/events";
 import { SubmitButton } from "@/components/client";
 import { IdeaCard } from "@/components/idea-card";
+import { ReorderIdeas } from "@/components/reorder";
 import { Avatar, Empty } from "@/components/ui";
 import { eventCountdown, formatDay, formatPeriod, isOpen, isUuid } from "@/lib/format";
 import {
@@ -12,6 +13,7 @@ import {
   IDEAS_SQL,
   RESERVE_COUNTS_SQL,
   ideaStatus,
+  reorderItem,
   sortForGiver,
   sortForOwner,
 } from "@/lib/ideas";
@@ -191,18 +193,31 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
           )}
         </Empty>
       ) : (
-        <div className="space-y-3">
-          {available.length === 0 && <Empty icon="🎉">Toutes les idées de {current.display_name} sont déjà choisies.</Empty>}
-          {available.map(card)}
-          {taken.length > 0 && (
-            <details className="pt-2">
-              <summary className="cursor-pointer text-sm font-bold text-muted hover:text-ink">
-                Déjà choisies par d&apos;autres ({taken.length}) ▾
-              </summary>
-              <div className="mt-3 space-y-3 opacity-70">{taken.map(card)}</div>
-            </details>
-          )}
-        </div>
+        <ReorderIdeas
+          // Seul celui qui gère la liste range les idées, tant que l'événement est en cours.
+          items={canManage && open ? sortForOwner(list).map(reorderItem) : []}
+          event={id}
+          owner={current.id}
+          back={back}
+          intro={
+            isMe
+              ? "Range tes idées de la plus importante à la moins importante : c'est dans cet ordre que les autres les verront."
+              : `Range les idées de ${current.display_name} de la plus importante à la moins importante : c'est dans cet ordre que les autres les verront.`
+          }
+        >
+          <div className="space-y-3">
+            {available.length === 0 && <Empty icon="🎉">Toutes les idées de {current.display_name} sont déjà choisies.</Empty>}
+            {available.map(card)}
+            {taken.length > 0 && (
+              <details className="pt-2">
+                <summary className="cursor-pointer text-sm font-bold text-muted hover:text-ink">
+                  Déjà choisies par d&apos;autres ({taken.length}) ▾
+                </summary>
+                <div className="mt-3 space-y-3 opacity-70">{taken.map(card)}</div>
+              </details>
+            )}
+          </div>
+        </ReorderIdeas>
       )}
 
       {canManage && !isMe && (

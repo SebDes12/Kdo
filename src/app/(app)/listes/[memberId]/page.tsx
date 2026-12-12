@@ -4,9 +4,10 @@ import type { Metadata } from "next";
 import { moveIdea } from "@/app/actions/ideas";
 import { IdeaCard } from "@/components/idea-card";
 import { SubmitButton } from "@/components/client";
+import { ReorderIdeas } from "@/components/reorder";
 import { Avatar, Empty } from "@/components/ui";
 import { eventCountdown, isOpen } from "@/lib/format";
-import { CONTRIBUTIONS_SQL, EVENTS_SQL, IDEAS_SQL, ideaStatus, memberInEvent, sortForOwner } from "@/lib/ideas";
+import { CONTRIBUTIONS_SQL, EVENTS_SQL, IDEAS_SQL, ideaStatus, memberInEvent, reorderItem, sortForOwner } from "@/lib/ideas";
 import { getSession } from "@/lib/session";
 import type { Contribution, EventRow, Idea } from "@/lib/types";
 
@@ -114,7 +115,15 @@ export default async function ListPage({ params }: PageProps<"/listes/[memberId]
                 </Link>
               </p>
             ) : (
-              <div className="space-y-3">{list.map((i) => card(i))}</div>
+              <ReorderIdeas
+                items={list.map(reorderItem)}
+                event={e.id}
+                owner={memberId}
+                back={back}
+                intro={`Range ${isMe ? "tes" : "ses"} idées pour « ${e.name} » de la plus importante à la moins importante : c'est dans cet ordre que les autres les verront.`}
+              >
+                <div className="space-y-3">{list.map((i) => card(i))}</div>
+              </ReorderIdeas>
             )}
           </section>
         );

@@ -2,7 +2,7 @@ import type { Contribution, Idea } from "@/lib/types";
 
 /** Idées avec leurs liens (à compléter par un WHERE sur l'alias i). */
 export const IDEAS_SQL = `
-  select i.id, i.beneficiary_id, i.event_id, i.title, i.description, i.price_cents, i.priority,
+  select i.id, i.beneficiary_id, i.event_id, i.title, i.description, i.price_cents, i.priority, i.position,
          i.image_url, i.is_secret, i.created_by, i.created_at, i.deleted_at, i.deleted_by,
          -- Version de la photo envoyée (jamais ses octets : servis par /idees/[id]/image)
          (select floor(extract(epoch from im.updated_at) * 1000)::bigint::text
@@ -48,18 +48,28 @@ export function ideaStatus(ideaId: string, eventId: string | null, contributions
   return { total, mine, others: rows.filter((c) => c.member_id !== meId), remaining: 100 - total };
 }
 
-/** Tri pour la personne qui offre : disponibles d'abord, puis priorité. */
+/**
+ * Ordre choisi par la personne qui reçoit : ses idées rangées d'abord, dans son ordre,
+ * puis les autres (pas encore rangées) par priorité et date d'ajout.
+ */
+function byOwnerOrder(a: Idea, b: Idea): number {
+  const pa = a.position ?? Infinity;
+  const pb = b.position ?? Infinity;
+  return (pa === pb ? 0 : pa < pb ? -1 : 1) || b.priority - a.priority || a.created_at.localeCompare(b.created_at);
+}
+
+/** Tri pour la personne qui offre : disponibles d'abord, puis l'ordre de la personne qui reçoit. */
 export function sortForGiver(ideas: Idea[], contributions: Contribution[], meId: string): Idea[] {
   return [...ideas].sort((a, b) => {
     const sa = ideaStatus(a.id, a.event_id, contributions, meId);
     const sb = ideaStatus(b.id, b.event_id, contributions, meId);
     const rank = (s: IdeaStatus) => (s.total >= 100 && !s.mine ? 2 : s.total >= 100 ? 1 : 0);
-    return rank(sa) - rank(sb) || b.priority - a.priority || a.created_at.localeCompare(b.created_at);
+    return rank(sa) - rank(sb) || byOwnerOrder(a, b);
   });
 }
 
 export function sortForOwner(ideas: Idea[]): Idea[] {
-  return [...ideas].sort((a, b) => b.priority - a.priority || a.created_at.localeCompare(b.created_at));
+  return [...ideas].sort(byOwnerOrder);
 }
 
 export const PRIORITIES = [
@@ -73,4 +83,9 @@ export const PRIORITIES = [
 export function ideaImageSrc(idea: Pick<Idea, "id" | "image_url" | "image_version">, size: "vignette" | "grande"): string | null {
   if (idea.image_version) return `/idees/${idea.id}/image?taille=${size}&v=${idea.image_version}`;
   return idea.image_url;
+}
+
+/** Ce qu'il faut pour ranger une idée (composant « Changer l'ordre »). */
+export function reorderItem(idea: Idea) {
+  return { id: idea.id, title: idea.title, priority: idea.priority, thumb: ideaImageSrc(idea, "vignette") };
 }

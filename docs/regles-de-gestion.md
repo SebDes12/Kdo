@@ -52,6 +52,7 @@
 | Chacun peut ajouter des idées **sur sa propre liste**. | ✅ |
 | Tout membre d'un événement peut **suggérer une idée** pour quelqu'un de cet événement. Le **destinataire ne la voit jamais**. | ✅ |
 | Le destinataire peut modifier ou supprimer ses idées à tout moment, **sans notification** aux acheteurs. | ✅ |
+| Chacun **range ses idées** d'un événement dans l'ordre qu'il veut (le parent pour son enfant) : c'est l'ordre que voient ceux qui offrent, les idées encore libres restant devant celles déjà choisies. Une idée pas encore rangée (ajoutée ensuite, ou suggestion secrète) se place après, par priorité ; une idée reportée vers un autre événement y perd sa place. L'auteur d'une suggestion secrète ne peut pas la faire remonter. | ✅ |
 
 ## 5. Choix et participation
 

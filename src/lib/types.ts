@@ -43,6 +43,8 @@ export type Idea = {
   description: string | null;
   price_cents: number | null;
   priority: number;
+  /** Rang choisi par la personne qui reçoit dans son événement (null : pas encore rangée). */
+  position: number | null;
   image_url: string | null;
   /** Photo envoyée dans Kdo (version pour le cache), ou null. */
   image_version: string | null;
