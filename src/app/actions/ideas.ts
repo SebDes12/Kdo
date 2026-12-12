@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { errorMessage } from "@/lib/format";
+import { errorMessage, isUuid } from "@/lib/format";
 import { attempt, redirectError, redirectOk, safePath } from "@/lib/redirect";
 import { getSession } from "@/lib/session";
 
@@ -152,6 +152,32 @@ export async function moveIdea(fd: FormData) {
   if (!rows.length) redirectError(back, "Action non autorisée");
   revalidatePath("/", "layout");
   redirectOk(back, "Idée reportée");
+}
+
+/**
+ * Ordre de mes idées (ou de celles de mon enfant) dans un événement.
+ * Les idées absentes de la liste (suggestions secrètes, ajouts entre-temps) restent après.
+ */
+export async function reorderIdeas(fd: FormData) {
+  const { q, canManageList } = await getSession();
+  const back = safePath(fd.get("back"));
+  const event = str(fd, "event");
+  const owner = str(fd, "owner");
+  const ids = fd.getAll("ids").map(String);
+  if (!isUuid(event) || !isUuid(owner) || !ids.length || ids.length > 500 || !ids.every(isUuid)) {
+    redirectError(back, "Ordre non valide");
+  }
+  if (!canManageList(owner)) redirectError(back, "Action non autorisée");
+  await attempt(back, () =>
+    q(
+      `update ideas set position = u.ord - 1
+       from unnest($3::uuid[]) with ordinality as u(id, ord)
+       where ideas.id = u.id and ideas.event_id = $1 and ideas.beneficiary_id = $2 and ideas.deleted_at is null`,
+      [event, owner, ids],
+    ),
+  );
+  revalidatePath("/", "layout");
+  redirectOk(back, "Ordre enregistré");
 }
 
 /** Je prends (100 %) ou je participe (x %). Remplace ma participation précédente. */

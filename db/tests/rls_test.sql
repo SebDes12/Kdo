@@ -309,6 +309,31 @@ select tests.ok(tests.affected(format('update public.ideas set event_id = %L whe
   '20000000-0000-0000-0000-000000000001')) = 1, 'reporter une idée d''un événement passé');
 
 -- ---------------------------------------------------------------------
+-- Ordre des idées dans un événement
+-- ---------------------------------------------------------------------
+-- Léo range ses idées ; son parent aussi (y compris une suggestion secrète)
+select tests.login(:LEO_U);
+select tests.ok(tests.affected(format('update public.ideas set position = 0 where id = %L', :I_LEGO)) = 1,
+  'Léo range ses idées');
+select tests.login(:PAPA);
+select tests.ok(tests.affected(format('update public.ideas set position = 1 where id = %L', :I_VELO)) = 1,
+  'le parent range les idées de son enfant');
+-- L'auteur d'une suggestion secrète la modifie, mais ne la fait pas remonter dans la liste de papa
+select tests.login(:MAMIE);
+select tests.refused(format('update public.ideas set position = 0 where id = %L', :I_LIVRE),
+  'ranger une idée de la liste de quelqu''un d''autre');
+select tests.refused(format('insert into public.ideas (beneficiary_id, event_id, title, is_secret, created_by, position) values (%L, %L, ''x'', true, %L, 0)', :M_PAPA, :E_NOEL, :M_MAMIE),
+  'créer une suggestion déjà rangée en tête');
+select tests.ok(tests.affected(format('update public.ideas set title = ''Livre surprise !'' where id = %L', :I_LIVRE)) = 1,
+  'l''auteur modifie toujours sa suggestion');
+-- Reportée vers un autre événement, une idée perd sa place
+select tests.login(:PAPA);
+update public.ideas set position = 3 where id = :I_RESERVE;
+update public.ideas set event_id = null where id = :I_RESERVE;
+select tests.ok((select position from public.ideas where id = :I_RESERVE) is null, 'une idée reportée perd sa place');
+update public.ideas set event_id = :E_NOEL where id = :I_RESERVE;
+
+-- ---------------------------------------------------------------------
 -- Période, déplacement, retrait et suppression logique
 -- ---------------------------------------------------------------------
 select tests.login(:PAPA);
