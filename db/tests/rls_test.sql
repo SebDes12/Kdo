@@ -668,5 +668,72 @@ select tests.ok((select percent from public.contributions where idea_id = :'i_mo
 select tests.refused('select public.members_share_event_group(gen_random_uuid(), gen_random_uuid(), gen_random_uuid())',
   'sonder les groupes des autres');
 
+-- ---------------------------------------------------------------------
+-- Événement surprise : l'anniversaire de maman, organisé avec Léo
+-- ---------------------------------------------------------------------
+-- Maman est membre du groupe, co-parente de Léo, et même administratrice du groupe
+reset role;
+update public.group_members set is_admin = true where group_id = :G_FAM and member_id = :M_MAMAN;
+set role kdo_user;
+
+select tests.login(:MAMAN);
+select tests.refused(format('insert into public.events (name, event_date, created_by, surprise_for) values (''x'', current_date + 3, %L, %L)', :M_MAMAN, :M_MAMAN),
+  'organiser sa propre surprise');
+
+select tests.login(:PAPA);
+insert into public.events (name, event_date, created_by, surprise_for)
+  values ('Anniv maman', current_date + 15, :M_PAPA, :M_MAMAN) returning id as anniv_maman \gset
+\set E_SURPRISE '''':anniv_maman''''
+insert into public.event_groups (event_id, group_id) values (:E_SURPRISE, :G_FAM);
+
+-- On n'y met ni sa propre liste, ni celle d'un enfant
+select tests.refused(format('insert into public.ideas (beneficiary_id, event_id, title, created_by) values (%L, %L, ''x'', %L)', :M_PAPA, :E_SURPRISE, :M_PAPA),
+  'mettre sa propre liste dans la surprise de quelqu''un');
+select tests.refused(format('insert into public.ideas (beneficiary_id, event_id, title, is_secret, created_by) values (%L, %L, ''x'', true, %L)', :M_LEO, :E_SURPRISE, :M_PAPA),
+  'mettre une idée pour Léo dans la surprise de maman');
+insert into public.ideas (beneficiary_id, event_id, title, is_secret, created_by)
+  values (:M_MAMAN, :E_SURPRISE, 'Parfum', true, :M_PAPA) returning id as i_parfum \gset
+
+-- Léo voit la surprise et y suggère une idée ; mamie choisit le parfum
+select tests.login(:LEO_U);
+select tests.ok((select count(*) from public.events where id = :E_SURPRISE) = 1, 'Léo voit la surprise');
+insert into public.ideas (beneficiary_id, event_id, title, is_secret, created_by)
+  values (:M_MAMAN, :E_SURPRISE, 'Dessin encadré', true, :M_LEO) returning id as i_dessin \gset
+select tests.login(:MAMIE);
+select tests.ok((select count(*) from public.ideas where event_id = :E_SURPRISE) = 2, 'mamie voit les suggestions pour maman');
+insert into public.contributions (idea_id, event_id, member_id, percent) values (:'i_parfum', :E_SURPRISE, :M_MAMIE, 100);
+
+-- Maman ne voit rien : ni l'événement, ni ses groupes, ni les idées, ni les choix
+select tests.login(:MAMAN);
+select tests.ok((select count(*) from public.events where id = :E_SURPRISE) = 0, 'maman ne voit pas sa surprise');
+select tests.ok(not public.can_view_event(:E_SURPRISE), 'maman ne peut pas voir sa surprise');
+select tests.ok((select count(*) from public.event_groups where event_id = :E_SURPRISE) = 0, 'maman ne voit pas les groupes de sa surprise');
+select tests.ok((select count(*) from public.ideas where event_id = :E_SURPRISE) = 0, 'maman ne voit pas les idées de sa surprise');
+select tests.ok((select count(*) from public.contributions where event_id = :E_SURPRISE) = 0, 'maman ne voit pas les choix de sa surprise');
+select tests.ok(not public.shares_event_group(:E_SURPRISE, :M_PAPA), 'maman ne partage aucun groupe de sa surprise');
+-- … et ne peut ni la modifier, ni la supprimer, ni y ajouter sa liste
+select tests.ok(not public.can_manage_event(:E_SURPRISE), 'maman (admin du groupe) ne gère pas sa surprise');
+select tests.ok(tests.affected(format('update public.events set name = ''x'' where id = %L', :E_SURPRISE)) = 0, 'maman ne renomme pas sa surprise');
+select tests.refused(format('select public.delete_event(%L)', :E_SURPRISE), 'maman supprime sa surprise');
+select tests.ok(tests.affected(format('delete from public.event_groups where event_id = %L', :E_SURPRISE)) = 0, 'maman ne détache pas les groupes de sa surprise');
+select tests.refused(format('insert into public.ideas (beneficiary_id, event_id, title, created_by) values (%L, %L, ''x'', %L)', :M_MAMAN, :E_SURPRISE, :M_MAMAN),
+  'maman met sa liste dans sa surprise');
+select tests.refused(format('insert into public.contributions (idea_id, event_id, member_id, percent) values (%L, %L, %L, 10)', :'i_dessin', :E_SURPRISE, :M_MAMAN),
+  'maman choisit une idée de sa surprise');
+
+-- Une suggestion d'une surprise ne devient pas visible
+select tests.login(:PAPA);
+select tests.refused(format('update public.ideas set is_secret = false where id = %L', :'i_parfum'), 'rendre visible une idée de la surprise');
+
+-- Un événement qui contient déjà des listes ne devient pas une surprise
+select tests.refused(format('update public.events set surprise_for = %L where id = %L', :M_MAMAN, :E_NOEL),
+  'transformer en surprise un événement avec des listes visibles');
+
+-- Plus de surprise : maman voit de nouveau l'événement (mais pas les suggestions secrètes)
+update public.events set surprise_for = null where id = :E_SURPRISE;
+select tests.login(:MAMAN);
+select tests.ok((select count(*) from public.events where id = :E_SURPRISE) = 1, 'surprise retirée : maman voit l''événement');
+select tests.ok((select count(*) from public.ideas where event_id = :E_SURPRISE) = 0, 'surprise retirée : les suggestions restent secrètes');
+
 reset role;
 select 'OK : toutes les règles sont respectées' as resultat;

@@ -2,8 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { isUuid } from "@/lib/format";
 import { attempt, redirectError, redirectOk } from "@/lib/redirect";
 import { getSession } from "@/lib/session";
+import type { Sql } from "@/lib/db";
 
 function readEvent(fd: FormData, back: string) {
   const name = String(fd.get("name") ?? "").trim();
@@ -14,7 +16,18 @@ function readEvent(fd: FormData, back: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) redirectError(back, "Choisis une date");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(end) || end < date) redirectError(back, "La date de fin doit être après le début");
   if (!groups.length) redirectError(back, "Choisis au moins un groupe");
-  return { name, date, end, groups };
+  const surprise = String(fd.get("surprise") ?? "") || null;
+  if (surprise && !isUuid(surprise)) redirectError(back, "Personne inconnue");
+  return { name, date, end, groups, surprise };
+}
+
+/** La personne fêtée doit faire partie d'un des groupes : sinon, on ne pourrait rien lui offrir. */
+async function checkSurprise(q: Sql, eventId: string, surprise: string | null) {
+  if (!surprise) return;
+  const [{ ok }] = await q<{ ok: boolean }>("select member_in_event($1, $2) as ok", [eventId, surprise]);
+  if (!ok) {
+    throw Object.assign(new Error("La personne fêtée doit faire partie d'un des groupes choisis"), { code: "P0001" });
+  }
 }
 
 export async function createEvent(fd: FormData) {
@@ -24,10 +37,11 @@ export async function createEvent(fd: FormData) {
   const id = await attempt(back, () =>
     tx(async (q) => {
       const [row] = await q<{ id: string }>(
-        "insert into events (name, event_date, end_date, created_by) values ($1, $2, $3, $4) returning id",
-        [ev.name, ev.date, ev.end, me.id],
+        "insert into events (name, event_date, end_date, created_by, surprise_for) values ($1, $2, $3, $4, $5) returning id",
+        [ev.name, ev.date, ev.end, me.id, ev.surprise],
       );
       await q("insert into event_groups (event_id, group_id) select $1, unnest($2::uuid[])", [row.id, ev.groups]);
+      await checkSurprise(q, row.id, ev.surprise);
       return row.id;
     }),
   );
@@ -42,8 +56,8 @@ export async function updateEvent(eventId: string, fd: FormData) {
   const updated = await attempt(back, () =>
     tx(async (q) => {
       const rows = await q(
-        "update events set name = $2, event_date = $3, end_date = $4 where id = $1 returning id",
-        [eventId, ev.name, ev.date, ev.end],
+        "update events set name = $2, event_date = $3, end_date = $4, surprise_for = $5 where id = $1 returning id",
+        [eventId, ev.name, ev.date, ev.end, ev.surprise],
       );
       if (!rows.length) return false;
       await q("delete from event_groups where event_id = $1 and not (group_id = any($2::uuid[]))", [eventId, ev.groups]);
@@ -51,6 +65,7 @@ export async function updateEvent(eventId: string, fd: FormData) {
         "insert into event_groups (event_id, group_id) select $1, unnest($2::uuid[]) on conflict do nothing",
         [eventId, ev.groups],
       );
+      await checkSurprise(q, eventId, ev.surprise);
       return true;
     }),
   );

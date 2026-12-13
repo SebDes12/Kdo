@@ -54,7 +54,7 @@ async function readPhoto(fd: FormData): Promise<Photo | null | undefined> {
 
 /** Création ou modification d'une idée (formulaire unique). */
 export async function saveIdea(fd: FormData) {
-  const { tx, me, isParentOf } = await getSession();
+  const { q, tx, me, isParentOf } = await getSession();
   const id = str(fd, "id") || null;
   const back = safePath(fd.get("back"));
   const formPath = safePath(fd.get("form"), back);
@@ -69,7 +69,13 @@ export async function saveIdea(fd: FormData) {
   const removePhoto = !photo && fd.get("removePhoto") === "1";
 
   // Règle : pour soi = visible ; parent = au choix ; autre personne = secret.
-  const isSecret = beneficiary === me.id ? false : isParentOf(beneficiary) ? fd.get("secret") === "on" : true;
+  const eventId = str(fd, "event") || null;
+  let isSecret = beneficiary === me.id ? false : isParentOf(beneficiary) ? fd.get("secret") === "on" : true;
+  // Dans la surprise d'un enfant, l'idée de son parent reste forcément secrète.
+  if (!isSecret && eventId && isUuid(eventId) && isParentOf(beneficiary)) {
+    const [ev] = await q<{ surprise_for: string | null }>("select surprise_for from events where id = $1", [eventId]);
+    if (ev?.surprise_for === beneficiary) isSecret = true;
+  }
   const fields = [
     title,
     str(fd, "description") || null,
@@ -77,7 +83,7 @@ export async function saveIdea(fd: FormData) {
     Math.min(3, Math.max(0, Number(fd.get("priority") ?? 0) || 0)),
     // Une photo envoyée remplace l'adresse web
     photo ? null : normalizeUrl(str(fd, "image")),
-    str(fd, "event") || null,
+    eventId,
     isSecret,
   ];
 

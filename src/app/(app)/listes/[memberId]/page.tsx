@@ -27,6 +27,7 @@ export default async function ListPage({ params }: PageProps<"/listes/[memberId]
       `${EVENTS_SQL}
        where e.deleted_at is null
          and (${memberInEvent("$1")} or e.id in (select event_id from ideas where beneficiary_id = $1))
+         and (e.surprise_for is null or e.surprise_for = $1)
        order by e.event_date`,
       [memberId],
     ),

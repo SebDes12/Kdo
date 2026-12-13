@@ -8,7 +8,7 @@ import { EVENTS_SQL } from "@/lib/ideas";
 import type { EventRow } from "@/lib/types";
 import { isUuid } from "@/lib/format";
 import { EventForm } from "../../event-form";
-import { myGroups } from "../../load";
+import { myGroups, surpriseCandidates } from "../../load";
 
 export const metadata: Metadata = { title: "Modifier l'événement" };
 
@@ -20,14 +20,25 @@ export default async function EditEventPage({ params }: PageProps<"/evenements/[
     ? await q<EventRow & { manage: boolean }>(`select x.*, can_manage_event(x.id) as manage from (${EVENTS_SQL} where e.id = $1) x`, [id])
     : [];
   if (!ev || !ev.manage || ev.deleted_at) notFound();
+  const [groups, people] = await Promise.all([myGroups(session), surpriseCandidates(session)]);
+  // La personne fêtée reste proposée même si elle n'est pas dans mes groupes (modifié par un autre organisateur).
+  const fete = session.member(ev.surprise_for);
+  if (fete && !people.some((p) => p.id === fete.id)) people.push(fete);
 
   return (
     <>
       <PageHeader back={{ href: `/evenements/${id}`, label: ev.name }} title="Modifier l'événement" />
       <EventForm
         action={updateEvent.bind(null, id)}
-        groups={await myGroups(session)}
-        initial={{ name: ev.name, date: ev.event_date, end: ev.end_date, groups: (ev.event_groups ?? []).map((g) => g.group_id) }}
+        groups={groups}
+        people={people}
+        initial={{
+          name: ev.name,
+          date: ev.event_date,
+          end: ev.end_date,
+          groups: (ev.event_groups ?? []).map((g) => g.group_id),
+          surprise: ev.surprise_for ?? null,
+        }}
         submitLabel="Enregistrer"
       />
       <form action={deleteEvent.bind(null, id)} className="mt-8 border-t border-line pt-6">
