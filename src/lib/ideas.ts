@@ -14,7 +14,7 @@ export const IDEAS_SQL = `
 
 /** Événements avec leurs groupes (à compléter par un WHERE sur l'alias e). */
 export const EVENTS_SQL = `
-  select e.id, e.name, e.event_date, e.end_date, e.created_by, e.updated_at, e.updated_by, e.deleted_at, e.deleted_by,
+  select e.id, e.name, e.event_date, e.end_date, e.created_by, e.updated_at, e.updated_by, e.deleted_at, e.deleted_by, e.surprise_for,
          coalesce((select json_agg(json_build_object('group_id', eg.group_id))
                    from event_groups eg where eg.event_id = e.id), '[]') as event_groups
   from events e`;

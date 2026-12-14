@@ -58,9 +58,16 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
   const status = (i: Idea) => ideaStatus(i.id, id, contributions, me.id);
 
   // Onglets : les personnes qui ont une liste ici, mes enfants membres, et moi en dernier.
+  // Dans une surprise, seulement la personne fêtée.
+  const fete = member(event.surprise_for);
   const ids = new Set<string>(ideas.map((i) => i.beneficiary_id));
-  for (const c of childIds) if (eventMembers.has(c)) ids.add(c);
-  if (eventMembers.has(me.id)) ids.add(me.id);
+  if (fete) {
+    ids.clear();
+    ids.add(fete.id);
+  } else {
+    for (const c of childIds) if (eventMembers.has(c)) ids.add(c);
+    if (eventMembers.has(me.id)) ids.add(me.id);
+  }
   const people = [...ids]
     .map((pid) => member(pid))
     .filter((m): m is NonNullable<typeof m> => !!m)
@@ -84,7 +91,8 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
   const isTaken = (i: Idea) => status(i).total >= 100 && status(i).mine === 0;
   const available = isMe ? sorted : sorted.filter((i) => !isTaken(i));
   const taken = isMe ? [] : sorted.filter(isTaken);
-  const nReserve = canManage && open ? (reserve.get(current.id) ?? 0) : 0;
+  // Une surprise ne reçoit pas les idées en réserve (elles sont visibles par la personne fêtée).
+  const nReserve = canManage && open && !fete ? (reserve.get(current.id) ?? 0) : 0;
 
   const card = (idea: Idea) => (
     <IdeaCard
@@ -110,6 +118,11 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ev
             <p className="text-sm text-band-ink/85">
               {formatPeriod(event)} · <span className="font-bold text-accent">{eventCountdown(event)}</span>
             </p>
+            {fete && (
+              <p className="mt-2 inline-flex rounded-full bg-violet-100 px-2.5 py-0.5 text-xs font-bold text-violet-800">
+                🤫 Surprise pour {fete.display_name} : {fete.display_name} ne voit pas cet événement
+              </p>
+            )}
             <p className="mt-2 text-xs text-band-ink/60">
               Créé par {member(event.created_by)?.display_name ?? "?"}
               {event.updated_by && ` · modifié par ${member(event.updated_by)?.display_name ?? "?"} le ${formatDay(event.updated_at)}`}

@@ -14,3 +14,14 @@ export async function myGroups(session: Session) {
     [session.me.id],
   );
 }
+
+/** Personnes que l'on peut fêter par surprise : les membres de mes groupes, sauf moi. */
+export async function surpriseCandidates(session: Session) {
+  return session.q<{ id: string; display_name: string }>(
+    `select distinct m.id, m.display_name
+     from group_members gm join members m on m.id = gm.member_id
+     where gm.group_id in (select group_id from group_members where member_id = $1) and m.id <> $1
+     order by m.display_name`,
+    [session.me.id],
+  );
+}

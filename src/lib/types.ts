@@ -29,6 +29,8 @@ export type EventRow = {
   /** Dans la corbeille depuis… (restaurable 30 jours). */
   deleted_at?: string | null;
   deleted_by?: string | null;
+  /** Événement surprise : la personne fêtée, qui ne le voit pas. */
+  surprise_for?: string | null;
   /** Groupes rattachés à l'événement. */
   event_groups?: { group_id: string }[];
 };

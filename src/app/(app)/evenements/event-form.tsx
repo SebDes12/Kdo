@@ -5,13 +5,16 @@ import type { Group } from "@/lib/types";
 export function EventForm({
   action,
   groups,
+  people,
   initial,
   submitLabel,
 }: {
   action: (fd: FormData) => Promise<void>;
   /** Groupes dont je suis membre. */
   groups: (Group & { count: number; can_create: boolean })[];
-  initial?: { name: string; date: string; end: string; groups: string[] };
+  /** Personnes que l'on peut fêter par surprise. */
+  people: { id: string; display_name: string }[];
+  initial?: { name: string; date: string; end: string; groups: string[]; surprise: string | null };
   submitLabel: string;
 }) {
   return (
@@ -73,6 +76,19 @@ export function EventForm({
           anniversaire, seule la personne fêtée le fera).
         </p>
       </fieldset>
+      <div>
+        <label className="label" htmlFor="surprise">🤫 Événement surprise ?</label>
+        <select id="surprise" name="surprise" className="field" defaultValue={initial?.surprise ?? ""}>
+          <option value="">Non, tout le monde le voit</option>
+          {people.map((p) => (
+            <option key={p.id} value={p.id}>Oui, surprise pour {p.display_name}</option>
+          ))}
+        </select>
+        <p className="hint">
+          La personne fêtée ne verra pas l&apos;événement, même si elle fait partie du groupe ou si son enfant y est. Les
+          autres n&apos;y mettent que des idées secrètes pour elle.
+        </p>
+      </div>
       <SubmitButton className="btn-primary w-full sm:w-auto">{submitLabel}</SubmitButton>
     </form>
   );

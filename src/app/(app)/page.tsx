@@ -122,8 +122,9 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
       {upcoming.map((e, n) => {
         const zone = ZONES[n % ZONES.length];
         const eventIdeas = ideas.filter((i) => i.event_id === e.id);
-        // Les personnes (sauf moi) qui ont mis une liste sur cet événement
-        const people = [...new Set(eventIdeas.map((i) => i.beneficiary_id))]
+        // Les personnes (sauf moi) qui ont mis une liste sur cet événement ; dans une surprise, la personne fêtée
+        const fete = member(e.surprise_for);
+        const people = [...new Set(fete ? [fete.id] : eventIdeas.map((i) => i.beneficiary_id))]
           .map((pid) => member(pid))
           .filter((m): m is NonNullable<typeof m> => !!m && m.id !== me.id)
           .sort((a, b) => a.display_name.localeCompare(b.display_name));
@@ -135,7 +136,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           <section key={e.id} id={`evt-${e.id}`} className={`-mx-4 mb-12 scroll-mt-20 border-y-2 sm:mx-0 sm:border-2 ${zone.zone}`}>
             <div data-tour={n === 0 ? "evenement" : undefined} className={`flex items-center justify-between gap-3 border-b-[3px] border-accent px-4 py-3 ${zone.band}`}>
               <h2 className="min-w-0 truncate text-lg font-extrabold">
-                🎁 {e.name} <span className={`text-sm font-bold ${zone.accent}`}>· {eventCountdown(e)}</span>
+                {fete ? "🤫" : "🎁"} {e.name} <span className={`text-sm font-bold ${zone.accent}`}>· {eventCountdown(e)}</span>
               </h2>
               <Link href={`/evenements/${e.id}`} className="shrink-0 rounded-lg px-2 py-1 text-xs font-bold opacity-85 hover:bg-white/10">
                 Détails ›
@@ -143,7 +144,13 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
             </div>
             <div className="p-3 sm:p-4">
 
-            {myEvents.has(e.id) && (
+            {fete && (
+              <p className="mb-3 px-2 text-sm font-semibold text-muted">
+                Surprise pour {fete.display_name} : {fete.display_name} ne voit pas cet événement.
+              </p>
+            )}
+
+            {myEvents.has(e.id) && !fete && (
               <div className="mb-4 flex items-stretch overflow-hidden rounded-xl border-2 border-dashed border-line bg-white/70 text-sm">
                 <Link
                   href={`/evenements/${e.id}?pour=${me.id}`}
