@@ -1,22 +1,31 @@
 import Link from "next/link";
 import { SubmitButton } from "@/components/client";
 import type { Group } from "@/lib/types";
+import { SurpriseSelect } from "./surprise-select";
 
 export function EventForm({
   action,
   groups,
   people,
+  keepSurprise,
   initial,
   submitLabel,
 }: {
   action: (fd: FormData) => Promise<void>;
   /** Groupes dont je suis membre. */
   groups: (Group & { count: number; can_create: boolean })[];
-  /** Personnes que l'on peut fêter par surprise. */
-  people: { id: string; display_name: string }[];
+  /** Personnes que l'on peut fêter par surprise, avec leurs groupes (parmi les miens). */
+  people: { id: string; display_name: string; group_ids: string[] }[];
+  /** Personne fêtée choisie par un autre organisateur, hors de mes groupes. */
+  keepSurprise?: string | null;
   initial?: { name: string; date: string; end: string; groups: string[]; surprise: string | null };
   submitLabel: string;
 }) {
+  // Un seul groupe où je peux créer : il est coché d'office.
+  const creatable = groups.filter((g) => g.can_create);
+  const checked = (g: Group & { can_create: boolean }) =>
+    initial ? initial.groups.includes(g.id) : creatable.length === 1 && g.can_create;
+
   return (
     <form action={action} className="card space-y-5 p-5">
       <div>
@@ -62,7 +71,7 @@ export function EventForm({
                   name="groups"
                   value={g.id}
                   disabled={!g.can_create && !initial?.groups.includes(g.id)}
-                  defaultChecked={initial ? initial.groups.includes(g.id) : groups.filter((x) => x.can_create).length === 1 && g.can_create}
+                  defaultChecked={checked(g)}
                   className="size-4 accent-brand-600"
                 />
                 👥 {g.name} <span className="font-semibold text-muted">· {g.count}</span>
@@ -76,19 +85,12 @@ export function EventForm({
           anniversaire, seule la personne fêtée le fera).
         </p>
       </fieldset>
-      <div>
-        <label className="label" htmlFor="surprise">🤫 Événement surprise ?</label>
-        <select id="surprise" name="surprise" className="field" defaultValue={initial?.surprise ?? ""}>
-          <option value="">Non, tout le monde le voit</option>
-          {people.map((p) => (
-            <option key={p.id} value={p.id}>Oui, surprise pour {p.display_name}</option>
-          ))}
-        </select>
-        <p className="hint">
-          La personne fêtée ne verra pas l&apos;événement, même si elle fait partie du groupe ou si son enfant y est. Les
-          autres n&apos;y mettent que des idées secrètes pour elle.
-        </p>
-      </div>
+      <SurpriseSelect
+        people={people}
+        initialGroups={groups.filter(checked).map((g) => g.id)}
+        initial={initial?.surprise ?? null}
+        keep={keepSurprise}
+      />
       <SubmitButton className="btn-primary w-full sm:w-auto">{submitLabel}</SubmitButton>
     </form>
   );

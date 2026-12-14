@@ -15,12 +15,19 @@ export async function myGroups(session: Session) {
   );
 }
 
-/** Personnes que l'on peut fêter par surprise : les membres de mes groupes, sauf moi. */
+export type SurpriseCandidate = { id: string; display_name: string; group_ids: string[] };
+
+/**
+ * Personnes que l'on peut fêter par surprise : les membres des groupes dont
+ * je fais moi-même partie (pas ceux des groupes de mes enfants), sauf moi,
+ * avec ceux de ces groupes auxquels elles appartiennent.
+ */
 export async function surpriseCandidates(session: Session) {
-  return session.q<{ id: string; display_name: string }>(
-    `select distinct m.id, m.display_name
+  return session.q<SurpriseCandidate>(
+    `select m.id, m.display_name, array_agg(gm.group_id order by gm.group_id) as group_ids
      from group_members gm join members m on m.id = gm.member_id
      where gm.group_id in (select group_id from group_members where member_id = $1) and m.id <> $1
+     group by m.id, m.display_name
      order by m.display_name`,
     [session.me.id],
   );

@@ -21,9 +21,10 @@ export default async function EditEventPage({ params }: PageProps<"/evenements/[
     : [];
   if (!ev || !ev.manage || ev.deleted_at) notFound();
   const [groups, people] = await Promise.all([myGroups(session), surpriseCandidates(session)]);
-  // La personne fêtée reste proposée même si elle n'est pas dans mes groupes (modifié par un autre organisateur).
+  // La personne fêtée reste proposée même si elle n'est pas dans mes groupes (choisie par un autre organisateur).
   const fete = session.member(ev.surprise_for);
-  if (fete && !people.some((p) => p.id === fete.id)) people.push(fete);
+  const keepSurprise = fete && !people.some((p) => p.id === fete.id) ? fete.id : null;
+  if (fete && keepSurprise) people.push({ id: fete.id, display_name: fete.display_name, group_ids: [] });
 
   return (
     <>
@@ -32,6 +33,7 @@ export default async function EditEventPage({ params }: PageProps<"/evenements/[
         action={updateEvent.bind(null, id)}
         groups={groups}
         people={people}
+        keepSurprise={keepSurprise}
         initial={{
           name: ev.name,
           date: ev.event_date,
